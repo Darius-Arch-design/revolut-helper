@@ -1,11 +1,12 @@
 // service-worker.js
 // Service Worker za Revolut Helper PWA
 
-const CACHE_NAME = "revolut-helper-cache-v1.5";
+const CACHE_PREFIX = "revolut-helper-cache-";
+const CACHE_NAME = CACHE_PREFIX + "v1.6";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./app.js",
+  "./app.js?v=1.6",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
@@ -30,7 +31,7 @@ self.addEventListener("activate", function (event) {
         return Promise.all(
           cacheNames
             .filter(function (cacheName) {
-              return cacheName !== CACHE_NAME;
+              return cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME;
             })
             .map(function (cacheName) {
               return caches.delete(cacheName);

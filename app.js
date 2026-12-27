@@ -12,34 +12,30 @@ if (window.pdfjsLib) {
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
-let codeReader = createCodeReader(DEFAULT_CAMERA_CHARSET);
+let codeReader;
+let feedbackTimer;
 
 const els = {
   fileInput: document.getElementById("fileInput"),
+  selectFileBtn: document.getElementById("selectFileBtn"),
   video: document.getElementById("video"),
   qrContainer: document.getElementById("qrContainer"),
+  qrGuide: document.getElementById("qrGuide"),
+  qrActions: document.getElementById("qrActions"),
+  scanPanel: document.getElementById("scanPanel"),
+  scanTitle: document.getElementById("scanTitle"),
+  resultPanel: document.getElementById("resultPanel"),
+  resultTitle: document.getElementById("resultTitle"),
   statusBox: document.getElementById("statusBox"),
+  feedbackBox: document.getElementById("feedbackBox"),
   warningsBox: document.getElementById("warningsBox"),
-  rawBox: document.getElementById("rawBox"),
-
-  parserField: document.getElementById("parserField"),
-  currencyField: document.getElementById("currencyField"),
-  purposeField: document.getElementById("purposeField"),
-
-  payerField: document.getElementById("payerField"),
+  manualDetails: document.getElementById("manualDetails"),
   recipientField: document.getElementById("recipientField"),
   ibanField: document.getElementById("ibanField"),
-  accountRawField: document.getElementById("accountRawField"),
   refField: document.getElementById("refField"),
   amountField: document.getElementById("amountField"),
   descField: document.getElementById("descField"),
-  validationField: document.getElementById("validationField"),
-
-  payerAddress1Field: document.getElementById("payerAddress1Field"),
-  payerAddress2Field: document.getElementById("payerAddress2Field"),
-  recipientAddress1Field: document.getElementById("recipientAddress1Field"),
-  recipientAddress2Field: document.getElementById("recipientAddress2Field"),
-  headerField: document.getElementById("headerField"),
+  descriptionRow: document.getElementById("descriptionRow"),
 
   startCameraBtn: document.getElementById("startCameraBtn"),
   stopCameraBtn: document.getElementById("stopCameraBtn"),
@@ -50,19 +46,17 @@ const els = {
   copyAmountBtn: document.getElementById("copyAmountBtn"),
   copyRefBtn: document.getElementById("copyRefBtn"),
   copyDescBtn: document.getElementById("copyDescBtn"),
-  copySepaBtn: document.getElementById("copySepaBtn"),
   shareQrBtn: document.getElementById("shareQrBtn"),
   saveQrBtn: document.getElementById("saveQrBtn"),
   openRevolutBtn: document.getElementById("openRevolutBtn")
 };
 
 const state = {
-  rawText: "",
-  rawTextOriginal: "",
-  lastScanHash: "",
   scanning: false,
-  locked: false,
+  readingFile: false,
+  cameraRequest: 0,
   mediaStream: null,
+  qrBlob: null,
   payment: emptyPayment(),
   validation: emptyValidation()
 };
@@ -74,6 +68,7 @@ function init() {
   resetParsedData();
   exposeLegacyFunctions();
   registerServiceWorker();
+  if (new URLSearchParams(window.location.search).get("action") === "camera") startCamera();
 }
 
 function registerServiceWorker() {
@@ -101,9 +96,14 @@ function createCodeReader(charset) {
 }
 
 function bindEvents() {
+  if (els.selectFileBtn) els.selectFileBtn.addEventListener("click", function () { els.fileInput.click(); });
   if (els.fileInput) els.fileInput.addEventListener("change", onFileSelected);
   if (els.startCameraBtn) els.startCameraBtn.addEventListener("click", startCamera);
-  if (els.stopCameraBtn) els.stopCameraBtn.addEventListener("click", stopCamera);
+  if (els.stopCameraBtn) els.stopCameraBtn.addEventListener("click", function () {
+    stopCamera();
+    setStatus("");
+    els.startCameraBtn.focus();
+  });
   if (els.rescanBtn) els.rescanBtn.addEventListener("click", resetAll);
 
   if (els.copyIbanBtn) els.copyIbanBtn.addEventListener("click", copyIBAN);
@@ -111,7 +111,6 @@ function bindEvents() {
   if (els.copyAmountBtn) els.copyAmountBtn.addEventListener("click", copyAmount);
   if (els.copyRefBtn) els.copyRefBtn.addEventListener("click", copyRef);
   if (els.copyDescBtn) els.copyDescBtn.addEventListener("click", copyDescription);
-  if (els.copySepaBtn) els.copySepaBtn.addEventListener("click", copySepa);
   if (els.shareQrBtn) els.shareQrBtn.addEventListener("click", shareQrImage);
   if (els.saveQrBtn) els.saveQrBtn.addEventListener("click", saveQrImage);
   if (els.openRevolutBtn) els.openRevolutBtn.addEventListener("click", openRevolut);
@@ -169,23 +168,28 @@ function emptyValidation() {
 
 async function onFileSelected(e) {
   const file = e.target.files && e.target.files[0];
-  if (!file) return;
+  if (!file || state.readingFile) return;
 
+  stopCamera();
+  state.readingFile = true;
   resetParsedData();
+  updateScanControls();
+  setStatus("Očitavam račun…", "working");
 
   try {
-    if (isPdfFile(file)) {
-      setStatus("Čitam PDF i pokušavam očitati barkod...", "warn");
-      const decoded = await decodePdfFile(file);
-      processDecodedText(decoded.text, "pdf");
-    } else {
-      setStatus("Čitam sliku iz uređaja...", "warn");
-      const decoded = await decodeImageFileRobust(file);
-      processDecodedText(decoded.text, "slika");
+    if (!window.ZXing || (isPdfFile(file) && !window.pdfjsLib)) {
+      setStatus("Očitanje trenutno nije dostupno. Provjeri internetsku vezu i ponovno otvori stranicu.", "err");
+      return;
     }
+    const decoded = await (isPdfFile(file) ? decodePdfFile(file) : decodeImageFileRobust(file));
+    processDecodedText(decoded.text);
   } catch (err) {
     console.error(err);
-    setStatus("Ne mogu očitati QR/PDF417 iz odabrane datoteke.", "err");
+    setStatus("Barkod nije očitan. Pokušaj s jasnijom slikom ili učitaj stranicu PDF-a na kojoj je barkod.", "err");
+  } finally {
+    e.target.value = "";
+    state.readingFile = false;
+    updateScanControls();
   }
 }
 
@@ -205,7 +209,6 @@ async function decodePdfFile(file) {
   const pagesToTry = Math.min(pdf.numPages, MAX_PDF_PAGES_TO_SCAN);
 
   for (let pageNumber = 1; pageNumber <= pagesToTry; pageNumber++) {
-    setStatus("Čitam PDF stranicu " + pageNumber + " od " + pagesToTry + "...", "warn");
     const img = await renderPdfPageToImage(pdf, pageNumber);
 
     try {
@@ -248,7 +251,7 @@ async function decodeImageWithFallback(img) {
     const reader = createCodeReader(charset);
 
     try {
-      const result = await reader.decodeFromImageElement(img);
+      const result = reader.decode(img);
       if (result && result.text) {
         const normalized = normalizeRawText(result.text);
         const score = scoreDecodedCandidate(normalized);
@@ -279,7 +282,6 @@ async function decodeImageFileRobust(file) {
   let bestScore = -Infinity;
 
   for (let i = 0; i < variants.length; i++) {
-    setStatus("Analiziram sliku iz uređaja... pokušaj " + (i + 1) + " / " + variants.length, "warn");
     const decoded = await decodeCanvasWithCharsetFallback(variants[i]);
 
     if (decoded && decoded.text) {
@@ -438,7 +440,7 @@ async function decodeCanvasWithCharsetFallback(canvas) {
     try {
       const dataUrl = canvas.toDataURL("image/png");
       const img = await loadImageFromDataUrl(dataUrl);
-      const result = await reader.decodeFromImageElement(img);
+      const result = reader.decode(img);
 
       if (result && result.text) {
         const normalized = normalizeRawText(result.text);
@@ -479,18 +481,20 @@ function scoreDecodedCandidate(text) {
 }
 
 async function startCamera() {
-  if (state.scanning) return;
+  if (state.scanning || state.readingFile) return;
+  if (!window.ZXing) {
+    setStatus("Očitanje trenutno nije dostupno. Provjeri internetsku vezu i ponovno otvori stranicu.", "err");
+    return;
+  }
 
   resetParsedData();
-  setStatus("Pokrećem kameru...", "warn");
+  setStatus("Pokrećem kameru…", "working");
+  const request = ++state.cameraRequest;
+  state.scanning = true;
+  updateScanControls();
 
   try {
-    state.locked = false;
-    state.scanning = true;
     codeReader = createCodeReader(DEFAULT_CAMERA_CHARSET);
-
-    if (els.startCameraBtn) els.startCameraBtn.disabled = true;
-    if (els.stopCameraBtn) els.stopCameraBtn.disabled = false;
 
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -501,35 +505,31 @@ async function startCamera() {
       audio: false
     });
 
-    state.mediaStream = stream;
-
-    if (els.video) {
-      els.video.srcObject = stream;
-      try {
-        await els.video.play();
-      } catch (_) {}
+    if (request !== state.cameraRequest) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
     }
 
-    setStatus("Kamera je aktivna. Usmjeri barkod prema kameri.", "warn");
+    state.mediaStream = stream;
+    setStatus("Usmjeri kameru prema barkodu na računu.", "working");
 
-    await codeReader.decodeFromVideoDevice(null, "video", function (result) {
-      if (state.locked) return;
+    await codeReader.decodeFromStream(stream, els.video, function (result) {
+      if (request !== state.cameraRequest) return;
       if (result && result.text) {
-        state.locked = true;
-        processDecodedText(result.text, "kamera");
         stopCamera();
+        processDecodedText(result.text);
       }
     });
   } catch (err) {
+    if (request !== state.cameraRequest) return;
     console.error(err);
-    state.scanning = false;
-    if (els.startCameraBtn) els.startCameraBtn.disabled = false;
-    if (els.stopCameraBtn) els.stopCameraBtn.disabled = true;
-    setStatus("Kamera nije dostupna ili dozvola nije odobrena.", "err");
+    stopCamera();
+    setStatus("Kamera nije dostupna. Dopusti pristup kameri ili odaberi sliku ili PDF.", "err");
   }
 }
 
 function stopCamera() {
+  state.cameraRequest++;
   try {
     if (codeReader) codeReader.reset();
   } catch (_) {}
@@ -546,46 +546,55 @@ function stopCamera() {
   }
 
   state.scanning = false;
-  state.locked = false;
-
-  if (els.startCameraBtn) els.startCameraBtn.disabled = false;
-  if (els.stopCameraBtn) els.stopCameraBtn.disabled = true;
+  updateScanControls();
 }
 
-function processDecodedText(text, source) {
-  state.rawTextOriginal = normalizeLineEndings(text);
-  const normalizedText = normalizeRawText(text);
-  const scanHash = normalizedText.replace(/\s+/g, " ").trim();
+function updateScanControls() {
+  if (els.selectFileBtn) els.selectFileBtn.disabled = state.readingFile;
+  if (els.startCameraBtn) {
+    els.startCameraBtn.disabled = state.readingFile;
+    els.startCameraBtn.hidden = state.scanning;
+  }
+  if (els.stopCameraBtn) els.stopCameraBtn.hidden = !state.scanning;
+  if (els.video) els.video.hidden = !state.scanning;
+}
 
-  if (!scanHash || scanHash === state.lastScanHash) return;
-
-  state.lastScanHash = scanHash;
-  state.rawText = normalizedText;
-
-  const parsed = parseCode(normalizedText);
+function processDecodedText(text) {
+  const parsed = parseCode(normalizeRawText(text));
   parsed.combinedReference = buildCombinedReference(parsed.model, parsed.referenceNumber);
   state.payment = parsed;
 
   const validation = validatePayment(parsed);
   state.validation = validation;
 
+  let qrMessage = "";
   if (validation.validForEpc) {
-    const epc = generateEpcPayload(parsed);
-    state.payment.sepaText = epc.payload;
-    state.payment.sepaEncodingUsed = epc.encoding;
-    state.payment.sepaCharsetLabel = epc.charsetLabel;
-    window.sepaText = state.payment.sepaText;
-    renderQr(state.payment.sepaText);
-    setStatus("Skeniranje uspješno (" + source + "). EPC QR generiran.", "ok");
-  } else {
-    state.payment.sepaText = "";
-    window.sepaText = "";
-    clearQr("Nedostaju obvezni podaci za EPC QR.");
-    setStatus("Skeniranje uspješno (" + source + "), ali podaci nisu dovoljno valjani za EPC QR.", "warn");
+    try {
+      const epc = generateEpcPayload(parsed);
+      state.payment.sepaText = epc.payload;
+      state.payment.sepaEncodingUsed = epc.encoding;
+      state.payment.sepaCharsetLabel = epc.charsetLabel;
+    } catch (err) {
+      console.error(err);
+      qrMessage = "QR nije izrađen. Provjeri očitane podatke ili upotrijebi ručni unos.";
+    }
   }
 
+  window.sepaText = state.payment.sepaText;
+  const hasQr = !!state.payment.sepaText && !!window.QRCode;
+  if (els.resultTitle) els.resultTitle.textContent = hasQr ? "QR za Revolut" : "Podaci za plaćanje";
+  if (els.resultPanel) els.resultPanel.hidden = false;
+  if (els.scanPanel) els.scanPanel.hidden = true;
+  setStatus("");
   renderParsedData();
+  if (hasQr) {
+    renderQr(state.payment.sepaText);
+  } else {
+    if (!qrMessage && validation.validForEpc) qrMessage = "Izrada QR koda nije dostupna. Pokušaj ponovno ili upotrijebi ručni unos.";
+    clearQr(qrMessage);
+  }
   updateButtons();
+  if (els.resultTitle) els.resultTitle.focus();
 }
 
 /* ---------------- PARSING ---------------- */
@@ -877,7 +886,7 @@ function validatePayment(payment) {
   const warnings = [];
 
   if (!payment.iban && payment.accountRaw) {
-    errors.push("Polje računa je pronađeno, ali ne sadrži valjan IBAN.");
+    errors.push("IBAN primatelja nije valjan.");
   }
 
   if (!payment.iban && !payment.accountRaw) {
@@ -885,7 +894,7 @@ function validatePayment(payment) {
   }
 
   if (payment.iban && !validateIBAN(payment.iban)) {
-    errors.push("IBAN je pronađen, ali nije valjan.");
+    errors.push("IBAN primatelja nije valjan.");
   }
 
   if (!payment.recipientName) {
@@ -897,20 +906,16 @@ function validatePayment(payment) {
   } else {
     const amount = Number(payment.amount);
     if (!Number.isFinite(amount) || amount < 0.01 || amount > 999999999.99) {
-      errors.push("Iznos nije valjan za EPC QR.");
+      errors.push("Iznos nije valjan.");
     }
   }
 
   if ((payment.currency || "EUR").toUpperCase() !== "EUR") {
-    errors.push("EPC QR podržava samo plaćanja u eurima.");
+    errors.push("QR za plaćanje može se izraditi samo za iznose u eurima.");
   }
 
   if (!payment.combinedReference) {
-    warnings.push("Model i poziv nisu pronađeni.");
-  }
-
-  if (!payment.description) {
-    warnings.push("Opis plaćanja nije pronađen.");
+    warnings.push("Model i poziv na broj nisu očitani. Provjeri trebaju li za ovaj račun.");
   }
 
   return {
@@ -1253,63 +1258,19 @@ function renderParsedData() {
   const p = state.payment;
   const v = state.validation;
 
-  setText(els.parserField, p.parser || "—");
-  setText(els.currencyField, p.currency || "—");
-  setText(els.purposeField, p.purposeCode || "—");
-
-  setText(els.payerField, p.payerName || "—");
   setText(els.recipientField, p.recipientName || "—");
-  setText(els.ibanField, p.iban || "—");
-  setText(els.accountRawField, p.accountRaw || "—");
+  setText(els.ibanField, p.iban ? p.iban.match(/.{1,4}/g).join(" ") : "—");
   setText(els.refField, p.combinedReference || "—");
-  setText(els.amountField, p.amount ? Number(p.amount).toFixed(2) + " EUR" : "—");
+  setText(els.amountField, p.amount ? Number(p.amount).toLocaleString("hr-HR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }) + " " + (p.currency === "EUR" ? "€" : p.currency) : "—");
   setText(els.descField, p.description || "—");
-
-  setText(els.payerAddress1Field, p.payerAddress1 || "—");
-  setText(els.payerAddress2Field, p.payerAddress2 || "—");
-  setText(els.recipientAddress1Field, p.recipientAddress1 || "—");
-  setText(els.recipientAddress2Field, p.recipientAddress2 || "—");
-  setText(els.headerField, p.header || "—");
-
-  if (v.validForEpc) {
-    let msg = "Osnovna validacija prošla.";
-    if (p.sepaCharsetLabel) msg += " EPC encoding: " + p.sepaCharsetLabel + ".";
-    if (v.warnings.length) msg += " Upozorenja: " + v.warnings.join(" ");
-    setText(els.validationField, msg);
-  } else {
-    setText(els.validationField, v.errors.join(" ") || "—");
-  }
+  if (els.descriptionRow) els.descriptionRow.hidden = !p.description;
 
   if (els.warningsBox) {
-    if (v.errors.length) {
-      els.warningsBox.className = "status err";
-      els.warningsBox.textContent = "Greške: " + v.errors.join(" ");
-    } else if (v.warnings.length) {
-      els.warningsBox.className = "status warn";
-      els.warningsBox.textContent = "Upozorenja: " + v.warnings.join(" ");
-    } else {
-      els.warningsBox.className = "status hidden";
-      els.warningsBox.textContent = "";
-    }
-  }
-
-  if (els.rawBox) {
-    if (state.rawText) {
-      let label = "<strong>Raw sadržaj barkoda:</strong>";
-      if (state.rawTextOriginal && state.rawTextOriginal !== state.rawText) {
-        label += ' <span style="color:#475569;">(tekst je automatski normaliziran radi dijakritika)</span>';
-      }
-
-      els.rawBox.className = "status";
-      els.rawBox.innerHTML =
-        label +
-        '<pre style="margin:8px 0 0; white-space:pre-wrap; word-break:break-word; font-family:Consolas,Monaco,monospace; font-size:12px; line-height:1.5;">' +
-        escapeHtml(state.rawText) +
-        "</pre>";
-    } else {
-      els.rawBox.className = "status hidden";
-      els.rawBox.textContent = "";
-    }
+    els.warningsBox.className = "status " + (v.errors.length ? "err" : v.warnings.length ? "warn" : "hidden");
+    els.warningsBox.textContent = v.errors.concat(v.warnings).join(" ");
   }
 }
 
@@ -1320,7 +1281,8 @@ function setText(el, value) {
 function renderQr(text) {
   if (!els.qrContainer) return;
 
-  els.qrContainer.innerHTML = "";
+  const payment = state.payment;
+  clearQr();
 
   QRCode.toCanvas(
     text,
@@ -1334,39 +1296,62 @@ function renderQr(text) {
       }
     },
     function (err, canvas) {
+      if (state.payment !== payment) return;
       if (err) {
         console.error(err);
-        clearQr("Greška pri generiranju QR-a.");
+        if (els.resultTitle) els.resultTitle.textContent = "Podaci za plaćanje";
+        clearQr("QR nije izrađen. Pokušaj ponovno ili upotrijebi ručni unos.");
         return;
       }
 
-      canvas.style.width = "240px";
-      canvas.style.height = "240px";
-      canvas.style.aspectRatio = "1 / 1";
-      canvas.style.display = "block";
-
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", "QR kod za plaćanje u Revolutu");
+      canvas.style.removeProperty("width");
+      canvas.style.removeProperty("height");
+      els.qrContainer.hidden = false;
       els.qrContainer.appendChild(canvas);
+      if (els.qrGuide) els.qrGuide.hidden = false;
+      if (els.qrActions) els.qrActions.hidden = false;
       updateButtons();
+      canvasToBlob(canvas, "image/png").then(function (blob) {
+        if (state.payment === payment) state.qrBlob = blob;
+      }).catch(function () {});
     }
   );
 }
 
 function clearQr(message) {
+  state.qrBlob = null;
   if (!els.qrContainer) return;
-  els.qrContainer.innerHTML = '<span class="note">' + escapeHtml(message) + "</span>";
+  els.qrContainer.textContent = message || "";
+  els.qrContainer.hidden = !message;
+  if (els.qrGuide) els.qrGuide.hidden = true;
+  if (els.qrActions) els.qrActions.hidden = true;
 }
 
 function setStatus(message, type) {
-  if (!els.statusBox) return;
-  els.statusBox.className = "status";
-  if (type) els.statusBox.classList.add(type);
-  els.statusBox.textContent = message;
+  showMessage(els.statusBox, message, type);
+}
+
+function setFeedback(message, type) {
+  clearTimeout(feedbackTimer);
+  showMessage(els.feedbackBox, message, type);
+  if (message) {
+    feedbackTimer = setTimeout(function () { showMessage(els.feedbackBox, ""); }, 4500);
+  }
+}
+
+function showMessage(el, message, type) {
+  if (!el) return;
+  el.className = type ? "status " + type : "status";
+  el.textContent = message;
 }
 
 function updateButtons() {
-  const hasIban = !!state.payment.iban;
+  const hasIban = !!state.payment.iban && validateIBAN(state.payment.iban);
   const hasRecipient = !!state.payment.recipientName;
-  const hasAmount = !!state.payment.amount;
+  const amount = Number(state.payment.amount);
+  const hasAmount = Number.isFinite(amount) && amount >= 0.01 && amount <= 999999999.99;
   const hasRef = !!state.payment.combinedReference;
   const hasDescription = !!state.payment.description;
   const hasSepa = !!state.payment.sepaText;
@@ -1376,51 +1361,25 @@ function updateButtons() {
   if (els.copyRecipientBtn) els.copyRecipientBtn.disabled = !hasRecipient;
   if (els.copyAmountBtn) els.copyAmountBtn.disabled = !hasAmount;
   if (els.copyRefBtn) els.copyRefBtn.disabled = !hasRef;
-  if (els.copyDescBtn) els.copyDescBtn.disabled = !hasDescription;
-  if (els.copySepaBtn) els.copySepaBtn.disabled = !hasSepa;
+  if (els.copyDescBtn) {
+    els.copyDescBtn.disabled = !hasDescription;
+    els.copyDescBtn.hidden = !hasDescription;
+  }
   if (els.shareQrBtn) els.shareQrBtn.disabled = !(hasSepa && hasCanvas);
   if (els.saveQrBtn) els.saveQrBtn.disabled = !(hasSepa && hasCanvas);
 }
 
 function resetUiOnly() {
-  [
-    els.parserField,
-    els.currencyField,
-    els.purposeField,
-    els.payerField,
-    els.recipientField,
-    els.ibanField,
-    els.accountRawField,
-    els.refField,
-    els.amountField,
-    els.descField,
-    els.validationField,
-    els.payerAddress1Field,
-    els.payerAddress2Field,
-    els.recipientAddress1Field,
-    els.recipientAddress2Field,
-    els.headerField
-  ].forEach(function (el) {
-    setText(el, "—");
-  });
-
-  if (els.warningsBox) {
-    els.warningsBox.className = "status hidden";
-    els.warningsBox.textContent = "";
-  }
-
-  if (els.rawBox) {
-    els.rawBox.className = "status hidden";
-    els.rawBox.textContent = "";
-  }
-
-  clearQr("QR će se pojaviti nakon uspješnog i valjanog parsiranja.");
+  if (els.resultPanel) els.resultPanel.hidden = true;
+  if (els.scanPanel) els.scanPanel.hidden = false;
+  if (els.manualDetails) els.manualDetails.open = false;
+  renderParsedData();
+  clearQr();
+  setFeedback("");
   updateButtons();
 }
 
 function resetParsedData() {
-  state.rawText = "";
-  state.rawTextOriginal = "";
   state.payment = emptyPayment();
   state.validation = emptyValidation();
   window.sepaText = "";
@@ -1429,43 +1388,38 @@ function resetParsedData() {
 
 function resetAll() {
   stopCamera();
-  state.lastScanHash = "";
   resetParsedData();
   if (els.fileInput) els.fileInput.value = "";
-  setStatus("Čekam skeniranje...");
+  setStatus("");
+  if (els.scanTitle) els.scanTitle.focus();
 }
 
 /* ---------------- ACTIONS ---------------- */
 
 async function copyIBAN() {
-  if (!state.payment.iban) return;
-  await copyText(state.payment.iban, "IBAN kopiran. U polje IBAN zalijepi samo ovaj podatak, bez HR modela i poziva.");
+  if (!state.payment.iban || !validateIBAN(state.payment.iban)) return;
+  await copyText(state.payment.iban, "IBAN je kopiran.");
 }
 
 async function copyRecipient() {
   if (!state.payment.recipientName) return;
-  await copyText(state.payment.recipientName, "Naziv tvrtke kopiran. Nakon IBAN-a zalijepi ga u polje Naziv tvrtke i spremi primatelja.");
+  await copyText(state.payment.recipientName, "Naziv primatelja je kopiran.");
 }
 
 async function copyAmount() {
   if (!state.payment.amount) return;
   const amount = Number(state.payment.amount).toFixed(2);
-  await copyText(amount, "Iznos kopiran bez oznake valute.");
+  await copyText(amount, "Iznos je kopiran.");
 }
 
 async function copyRef() {
   if (!state.payment.combinedReference) return;
-  await copyText(state.payment.combinedReference, "Referenca kopirana. Ne lijepi je u IBAN; zalijepi je tek nakon spremanja primatelja u polje Referenca.");
+  await copyText(state.payment.combinedReference, "Referenca je kopirana.");
 }
 
 async function copyDescription() {
   if (!state.payment.description) return;
   await copyText(state.payment.description, "Opis plaćanja kopiran.");
-}
-
-async function copySepa() {
-  if (!state.payment.sepaText) return;
-  await copyText(state.payment.sepaText, "EPC podaci kopirani.");
 }
 
 async function copyText(text, successMessage) {
@@ -1475,10 +1429,10 @@ async function copyText(text, successMessage) {
     } else {
       fallbackCopy(text);
     }
-    setStatus(successMessage, "ok");
+    setFeedback(successMessage, "ok");
   } catch (err) {
     console.error(err);
-    setStatus("Kopiranje nije uspjelo.", "err");
+    setFeedback("Kopiranje nije uspjelo. Možeš označiti i kopirati tekst sa zaslona.", "err");
   }
 }
 
@@ -1490,33 +1444,30 @@ function fallbackCopy(text) {
   ta.style.left = "-9999px";
   document.body.appendChild(ta);
   ta.select();
-  document.execCommand("copy");
+  const copied = document.execCommand("copy");
   document.body.removeChild(ta);
+  if (!copied) throw new Error("Clipboard unavailable");
 }
 
 async function shareQrImage() {
   try {
     const canvas = els.qrContainer ? els.qrContainer.querySelector("canvas") : null;
     if (!canvas) {
-      setStatus("QR slika nije dostupna za dijeljenje.", "err");
+      setFeedback("QR slika nije dostupna za dijeljenje.", "err");
       return;
     }
 
-    const blob = await canvasToBlob(canvas, "image/png");
-    const file = new File([blob], buildQrFilename(), { type: "image/png" });
-
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      await navigator.share({
-        files: [file],
-        title: "SEPA QR",
-        text: "SEPA QR za plaćanje"
-      });
-      setStatus("Otvoren je share izbornik.", "ok");
-      return;
+    if (state.qrBlob && navigator.share && navigator.canShare) {
+      const file = new File([state.qrBlob], buildQrFilename(), { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "QR za plaćanje" });
+        return;
+      }
     }
 
     await saveQrImage();
   } catch (err) {
+    if (err && err.name === "AbortError") return;
     console.error(err);
     await saveQrImage();
   }
@@ -1527,7 +1478,7 @@ async function saveQrImage() {
     const canvas = els.qrContainer ? els.qrContainer.querySelector("canvas") : null;
 
     if (!canvas) {
-      setStatus("QR slika nije dostupna za download.", "err");
+      setFeedback("QR slika nije dostupna za preuzimanje.", "err");
       return;
     }
 
@@ -1536,7 +1487,7 @@ async function saveQrImage() {
     if (canvas.toBlob) {
       canvas.toBlob(function (blob) {
         if (!blob) {
-          setStatus("Ne mogu pripremiti QR sliku za download.", "err");
+          setFeedback("QR slika nije spremna za preuzimanje.", "err");
           return;
         }
 
@@ -1545,17 +1496,17 @@ async function saveQrImage() {
         setTimeout(function () {
           URL.revokeObjectURL(url);
         }, 1000);
-        setStatus("QR slika preuzeta.", "ok");
+        setFeedback("Preuzimanje QR slike je pokrenuto.", "ok");
       }, "image/png");
       return;
     }
 
     const dataUrl = canvas.toDataURL("image/png");
     triggerDownload(dataUrl, filename);
-    setStatus("QR slika preuzeta.", "ok");
+    setFeedback("Preuzimanje QR slike je pokrenuto.", "ok");
   } catch (err) {
     console.error(err);
-    setStatus("Download QR slike nije uspio.", "err");
+    setFeedback("Preuzimanje QR slike nije uspjelo.", "err");
   }
 }
 
@@ -1579,15 +1530,6 @@ function openRevolut() {
 }
 
 /* ---------------- UTILS ---------------- */
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
 
 function loadImageFromFile(file) {
   return new Promise(function (resolve, reject) {

@@ -1,532 +1,140 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="hr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Revolut Helper za hrvatske račune</title>
-
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f766e" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
-  <script src="https://unpkg.com/@zxing/library@latest"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Očitaj barkod s hrvatskog računa i pripremi QR za bankovni prijenos u Revolutu.">
+  <meta name="theme-color" content="#f1f7f5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Revolut Helper – QR za hrvatske račune</title>
   <style>
     :root {
-      --bg: #f3f6f8;
-      --card: #ffffff;
-      --card-2: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #dbe3ea;
-      --primary: #0f766e;
-      --primary-hover: #115e59;
-      --danger: #b91c1c;
-      --danger-bg: #fef2f2;
-      --danger-border: #fecaca;
-      --ok: #166534;
-      --ok-bg: #ecfdf5;
-      --ok-border: #bbf7d0;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-      --warn-border: #fde68a;
-      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-      --radius: 16px;
+      color-scheme: light;
+      font: 100%/1.5 system-ui, -apple-system, sans-serif;
+      --ink: #132720;
+      --muted: #435951;
+      --accent: #06645a;
+      --accent-dark: #034a42;
+      --soft: #eaf5f1;
+      --border: #cdded8;
     }
-
-    * {
-      box-sizing: border-box;
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #f1f7f5; color: var(--ink); }
+    main { width: min(100% - 1.5rem, 42rem); margin: 0 auto; padding: 1.35rem 0 2rem; }
+    header { margin: 0 0 1.15rem; }
+    h1 { font-size: clamp(1.75rem, 7vw, 2.45rem); letter-spacing: -.045em; }
+    h2 { font-size: 1.25rem; letter-spacing: -.02em; }
+    h1, h2, p { margin: 0; }
+    header p { margin-top: .3rem; }
+    .card { padding: clamp(1rem, 4vw, 1.6rem); background: white; border: 1px solid var(--border); border-radius: 1.25rem; }
+    .card + .card { margin-top: .75rem; }
+    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .55rem; margin-top: .75rem; }
+    button {
+      font: inherit; font-weight: 650; color: var(--accent-dark); background: var(--soft);
+      border: 1px solid var(--border); border-radius: .75rem; padding: .6rem .7rem;
+      min-height: 3rem; cursor: pointer; touch-action: manipulation;
     }
-
-    html {
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
+    button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+    button:disabled { opacity: .55; cursor: default; }
+    @media (hover: hover) {
+      button:not(:disabled):hover { border-color: var(--accent); }
+      button.primary:not(:disabled):hover { background: var(--accent-dark); }
     }
-
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      color: var(--text);
-      background: linear-gradient(180deg, #eef5f7 0%, #f8fbfc 100%);
-      padding: 16px;
-      line-height: 1.45;
-    }
-
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      background: #fff;
-      color: var(--text);
-      padding: 10px 12px;
-      z-index: 1000;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .skip-link:focus {
-      left: 16px;
-      top: 16px;
-    }
-
-    .app {
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-
-    .hero {
-      margin-bottom: 16px;
-    }
-
-    .hero h1 {
-      margin: 0 0 8px;
-      font-size: 30px;
-      line-height: 1.15;
-    }
-
-    .hero p {
-      margin: 0;
-      color: var(--muted);
-      line-height: 1.6;
-      max-width: 72ch;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 16px;
-    }
-
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 20px;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    button,
-    .file-label {
-      appearance: none;
-      border: 0;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 15px;
-      cursor: pointer;
-      background: #e8eef2;
-      color: var(--text);
-      transition: background 0.2s ease, opacity 0.2s ease, transform 0.1s ease;
-      min-height: 44px;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    button:hover,
-    .file-label:hover {
-      background: #dde7ec;
-    }
-
-    button:active,
-    .file-label:active {
-      transform: translateY(1px);
-    }
-
-    button.primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    button.primary:hover {
-      background: var(--primary-hover);
-    }
-
-    button.danger {
-      background: #fee2e2;
-      color: var(--danger);
-    }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    input[type="file"] {
-      display: none;
-    }
-
-    .media-wrap {
-      margin-top: 12px;
-    }
-
-    video {
-      width: 100%;
-      max-width: 420px;
-      border-radius: 14px;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      display: block;
-    }
-
-    .status {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .status.ok {
-      background: var(--ok-bg);
-      border-color: var(--ok-border);
-      color: var(--ok);
-    }
-
-    .status.warn {
-      background: var(--warn-bg);
-      border-color: var(--warn-border);
-      color: var(--warn);
-    }
-
-    .status.err {
-      background: var(--danger-bg);
-      border-color: var(--danger-border);
-      color: var(--danger);
-    }
-
-    .result-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .field {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      min-height: 84px;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .field-value {
-      font-size: 15px;
-      line-height: 1.5;
-      word-break: break-word;
-    }
-
-    .mono {
-      font-family: Consolas, Monaco, monospace;
-    }
-
-    #qrContainer {
-      display: grid;
-      place-items: center;
-      min-height: 260px;
-      border: 1px dashed var(--border);
-      border-radius: 14px;
-      background: #fff;
-      padding: 12px;
-      text-align: center;
-      overflow: hidden;
-    }
-
-    #qrContainer canvas,
-    #qrContainer img {
-      width: min(240px, 70vw) !important;
-      height: min(240px, 70vw) !important;
-      aspect-ratio: 1 / 1 !important;
-      object-fit: contain;
-      image-rendering: pixelated;
-      display: block;
-      max-width: 100%;
-      max-height: 100%;
-    }
-
-    .note {
-      margin-top: 12px;
-      color: var(--muted);
-      line-height: 1.6;
-      font-size: 14px;
-    }
-
-    .list {
-      margin: 10px 0 0;
-      padding-left: 18px;
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    .list li {
-      margin-bottom: 6px;
-    }
-
-    .hidden {
-      display: none;
-    }
-
-    [hidden] {
-      display: none !important;
-    }
-
-    .section-spacer {
-      margin-top: 16px;
-    }
-
-    .subsection-title {
-      margin: 22px 0 10px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-      font-size: 17px;
-    }
-
-    .inline-note {
-      margin-top: 8px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    @media (min-width: 860px) {
-      .grid {
-        grid-template-columns: 1.05fr 0.95fr;
-      }
-
-      .result-grid {
-        grid-template-columns: 1fr 1fr 1fr;
-      }
-    }
+    :focus-visible { outline: 3px solid #08786c; outline-offset: 3px; }
+    .skip-link { position: absolute; top: .5rem; left: .5rem; transform: translateY(-200%); background: white; padding: .5rem; }
+    .skip-link:focus { transform: none; }
+    .note, footer { color: var(--muted); font-size: .925rem; }
+    footer { margin-top: 1rem; text-align: center; }
+    video { display: block; width: 100%; max-height: 20rem; background: #10251e; border-radius: .75rem; margin-top: .75rem; }
+    .status { margin-top: .65rem; font-size: .92rem; color: var(--muted); }
+    .status:empty, .status.hidden { display: none; }
+    .status.warn, .status.err { padding: .6rem .75rem; border-radius: .65rem; }
+    .status.warn { color: #713e00; background: #fff5da; }
+    .status.err { color: #8d2424; background: #fff0ef; }
+    .status.ok { color: var(--accent-dark); }
+    .status.working { color: var(--accent-dark); }
+    .result-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+    .amount { color: var(--accent-dark); font-size: 1.75rem; font-weight: 750; line-height: 1.15; }
+    .check { margin-top: .4rem; }
+    .summary { display: grid; grid-template-columns: 1fr; gap: .55rem 1rem; margin: .8rem 0; padding: .75rem; border-radius: .75rem; background: var(--soft); }
+    dt { color: var(--muted); font-size: .8rem; }
+    dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+    .number { font-variant-numeric: tabular-nums; }
+    #qrContainer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin: .65rem 0 .45rem; }
+    #qrContainer canvas { display: block; width: min(100%, 16rem); max-width: 100%; height: auto; aspect-ratio: 1; background: #fff; padding: .7rem; }
+    .qr-guide { text-align: center; }
+    details { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .7rem; }
+    summary { cursor: pointer; font-weight: 650; color: var(--accent-dark); min-height: 2rem; }
+    details .note { margin: .25rem 0 .55rem; }
+    #feedbackBox { position: sticky; bottom: .5rem; z-index: 1; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: .65rem; background: white; }
+    @media (min-width: 35rem) { .summary { grid-template-columns: 1fr 1fr; } }
   </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+  <script defer src="https://unpkg.com/@zxing/library@latest"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="app.js?v=1.6"></script>
 </head>
 <body>
-  <a href="#main-content" class="skip-link">Preskoči na glavni sadržaj</a>
+  <a class="skip-link" href="#main-content">Preskoči na sadržaj</a>
+  <main id="main-content">
+    <header>
+      <h1>Revolut Helper</h1>
+      <p class="note">Od hrvatskog računa do QR koda za Revolut.</p>
+    </header>
 
-  <main id="main-content" class="app">
-    <section class="hero">
-      <h1>Revolut Helper za hrvatske račune</h1>
-      <p>
-        Skeniraj HUB3 barkod s hrvatskog računa, provjeri očitane podatke i kopiraj ih u Revolut
-        za običan bankovni prijenos. EPC QR ostaje dostupan za bankovne aplikacije koje ga podržavaju.
-      </p>
-    </section>
-
-    <div class="grid">
-      <section class="card" aria-labelledby="ulaz-title">
-        <h2 id="ulaz-title">Ulaz</h2>
-
-        <label for="fileInput" class="file-label">Odaberi sliku ili PDF</label>
-        <input type="file" id="fileInput" accept="image/*,.pdf,application/pdf" />
-
-        <div class="actions">
-          <button id="startCameraBtn" class="primary" type="button">Pokreni kameru</button>
-          <button id="stopCameraBtn" class="danger" type="button" disabled>Zaustavi kameru</button>
-          <button id="rescanBtn" type="button">Novo skeniranje</button>
-        </div>
-
-        <div class="media-wrap">
-          <video id="video" autoplay muted playsinline></video>
-        </div>
-
-        <div id="statusBox" class="status" role="status" aria-live="polite" aria-atomic="true">
-          Čekam skeniranje...
-        </div>
-
-        <p class="note">
-          Savjet: drži barkod ravno, bez odsjaja i dovoljno blizu kameri. Kod PDF-a
-          aplikacija pokušava očitati prvih nekoliko stranica.
-        </p>
-      </section>
-
-      <section class="card" aria-labelledby="revolut-title">
-        <h2 id="revolut-title">Plaćanje bez bankovne naknade preko Revoluta</h2>
-
-        <div class="status warn" role="note">
-          <strong>Važno:</strong> IBAN i referenca nisu isto polje. Na ekranu „Dodajte primatelja”
-          unesi samo IBAN. Ako ondje zalijepiš HR01 model i poziv na broj, Revolut će njima zamijeniti IBAN.
-        </div>
-
-        <h3 class="subsection-title">1. Dodaj primatelja</h3>
-        <p class="note">
-          U Revolutu otvori Plaćanja → Bankovni prijenos → Dodajte primatelja. U polje IBAN zalijepi
-          samo IBAN, a u polje Naziv tvrtke naziv primatelja. Zatim spremi primatelja strelicom.
-        </p>
-
-        <div class="actions">
-          <button id="copyIbanBtn" type="button" disabled>1. Kopiraj samo IBAN</button>
-          <button id="copyRecipientBtn" type="button" disabled>2. Kopiraj naziv tvrtke</button>
-          <button id="openRevolutBtn" class="primary" type="button">3. Otvori Revolut</button>
-        </div>
-
-        <h3 class="subsection-title">2. Unesi podatke plaćanja</h3>
-        <p class="note">
-          Tek nakon što je primatelj spremljen, odaberi ga i započni prijenos. Iznos ide u polje za
-          iznos, a HR model i poziv na broj idu u polje Referenca — nikada u polje IBAN.
-        </p>
-
-        <div class="actions">
-          <button id="copyAmountBtn" type="button" disabled>4. Kopiraj iznos</button>
-          <button id="copyRefBtn" type="button" disabled>5. Kopiraj referencu (HR…)</button>
-          <button id="copyDescBtn" type="button" disabled>Kopiraj opis</button>
-        </div>
-
-        <ol class="list">
-          <li>Spremi primatelja koristeći samo IBAN i naziv tvrtke.</li>
-          <li>Odaberi spremljenog primatelja i upiši iznos.</li>
-          <li>Na ekranu prijenosa pronađi polje Referenca i tamo zalijepi HR model i poziv.</li>
-          <li>Prije potvrde usporedi sve podatke s računom.</li>
-        </ol>
-
-        <h3 class="subsection-title">EPC QR za druge bankovne aplikacije</h3>
-
-        <div id="qrContainer">
-          <span class="note">QR će se pojaviti nakon uspješnog i valjanog parsiranja.</span>
-        </div>
-
-        <div class="actions">
-          <button id="copySepaBtn" type="button" disabled hidden>Kopiraj EPC podatke</button>
-          <button id="shareQrBtn" type="button" disabled>Spremi ili podijeli QR</button>
-          <button id="saveQrBtn" type="button" disabled>Preuzmi QR u PNG formatu</button>
-        </div>
-
-        <p class="note">
-          Revolutov skener ne prihvaća pouzdano EPC QR. Za Revolut koristi dva ručna koraka iznad.
-          QR ostaje dostupan za druge bankovne aplikacije; za PBZ koristi EPC 001, BIC banke i tekst
-          bez hrvatskih dijakritika.
-        </p>
-      </section>
-    </div>
-
-    <section class="card section-spacer" aria-labelledby="ocitani-title">
-      <h2 id="ocitani-title">Očitani podaci</h2>
-
-      <div class="result-grid">
-        <div class="field" hidden>
-          <span class="field-label">Parser</span>
-          <div id="parserField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field" hidden>
-          <span class="field-label">Valuta</span>
-          <div id="currencyField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field" hidden>
-          <span class="field-label">Šifra namjene</span>
-          <div id="purposeField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Platitelj</span>
-          <div id="payerField" class="field-value">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Primatelj</span>
-          <div id="recipientField" class="field-value">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">IBAN</span>
-          <div id="ibanField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field" hidden>
-          <span class="field-label">Raw račun / IBAN polje</span>
-          <div id="accountRawField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Model + poziv</span>
-          <div id="refField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Iznos</span>
-          <div id="amountField" class="field-value mono">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Opis plaćanja</span>
-          <div id="descField" class="field-value">—</div>
-        </div>
-
-        <div class="field" hidden>
-          <span class="field-label">Status validacije</span>
-          <div id="validationField" class="field-value">—</div>
-        </div>
+    <section class="card" id="scanPanel" aria-labelledby="scanTitle">
+      <h2 id="scanTitle" tabindex="-1">Očitaj račun</h2>
+      <div class="actions">
+        <button id="selectFileBtn" class="primary" type="button">Odaberi sliku ili PDF</button>
+        <input id="fileInput" type="file" accept="image/*,.pdf,application/pdf" hidden>
+        <button id="startCameraBtn" type="button">Očitaj kamerom</button>
+        <button id="stopCameraBtn" type="button" hidden>Zaustavi kameru</button>
       </div>
-
-      <div id="warningsBox" class="status hidden" role="alert" aria-live="assertive" aria-atomic="true"></div>
-      <div id="rawBox" class="status hidden" hidden></div>
+      <video id="video" autoplay muted playsinline hidden></video>
+      <div id="statusBox" class="status" role="status" aria-atomic="true"></div>
+      <noscript><p class="status err">Za očitanje računa potrebno je omogućiti JavaScript.</p></noscript>
     </section>
 
-    <section class="card section-spacer" aria-labelledby="hub3-title" hidden>
-      <h2 id="hub3-title">HUB3 detalji</h2>
-
-      <p class="note">
-        Ovaj blok pomaže provjeriti je li barkod parsiran strogo po HUB3 redoslijedu
-        ili je aplikacija morala koristiti fallback logiku.
-      </p>
-
-      <div class="result-grid">
-        <div class="field">
-          <span class="field-label">Adresa platitelja 1</span>
-          <div id="payerAddress1Field" class="field-value">—</div>
+    <section class="card" id="resultPanel" aria-labelledby="resultTitle" hidden>
+      <div class="result-head">
+        <h2 id="resultTitle" tabindex="-1">QR za Revolut</h2>
+        <span id="amountField" class="amount number">—</span>
+      </div>
+      <p class="note check">Provjeri podatke prema računu prije potvrde u Revolutu.</p>
+      <dl class="summary">
+        <div><dt>Primatelj</dt><dd id="recipientField">—</dd></div>
+        <div><dt>IBAN</dt><dd id="ibanField" class="number">—</dd></div>
+        <div><dt>Model i poziv na broj</dt><dd id="refField" class="number">—</dd></div>
+        <div id="descriptionRow" hidden><dt>Opis plaćanja</dt><dd id="descField">—</dd></div>
+      </dl>
+      <div id="warningsBox" class="status hidden" role="alert"></div>
+      <div id="qrContainer"></div>
+      <p id="qrGuide" class="note qr-guide" hidden>Skeniraj QR u Revolutu. Na istom telefonu spremi sliku pa je uvezi ako skener nudi tu opciju.</p>
+      <div class="actions" id="qrActions" hidden>
+        <button id="shareQrBtn" class="primary" type="button" disabled>Spremi ili podijeli QR</button>
+        <button id="saveQrBtn" type="button" disabled>Preuzmi QR</button>
+      </div>
+      <details id="manualDetails">
+        <summary>Ručni unos u Revolutu</summary>
+        <p class="note">Dodaj ili odaberi primatelja po IBAN-u. Nakon unosa iznosa, model i poziv na broj zalijepi u polje „Referenca”.</p>
+        <div class="actions">
+          <button id="copyIbanBtn" type="button" disabled>Kopiraj IBAN</button>
+          <button id="copyRecipientBtn" type="button" disabled>Kopiraj primatelja</button>
+          <button id="copyAmountBtn" type="button" disabled>Kopiraj iznos</button>
+          <button id="copyRefBtn" type="button" disabled>Kopiraj referencu</button>
+          <button id="copyDescBtn" type="button" disabled hidden>Kopiraj opis</button>
+          <button id="openRevolutBtn" type="button">Otvori Revolut</button>
         </div>
-
-        <div class="field">
-          <span class="field-label">Adresa platitelja 2</span>
-          <div id="payerAddress2Field" class="field-value">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Adresa primatelja 1</span>
-          <div id="recipientAddress1Field" class="field-value">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Adresa primatelja 2</span>
-          <div id="recipientAddress2Field" class="field-value">—</div>
-        </div>
-
-        <div class="field">
-          <span class="field-label">Header</span>
-          <div id="headerField" class="field-value mono">—</div>
-        </div>
+      </details>
+      <div class="actions">
+        <button id="rescanBtn" type="button">Novi račun</button>
       </div>
     </section>
-
-
+    <div id="feedbackBox" class="status" role="status" aria-atomic="true"></div>
+    <footer>Očitanje računa odvija se na tvojem uređaju.</footer>
   </main>
-
-  <script src="app.js"></script>
 </body>
 </html>

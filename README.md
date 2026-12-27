@@ -1,45 +1,17 @@
-# Revolut Helper za hrvatske račune
+# Revolut Helper
 
-Praktična web aplikacija koja skenira HUB3 PDF417 barkodove s hrvatskih računa i uplatnica te izdvaja podatke potrebne za običan bankovni prijenos u Revolutu.
+[Otvori aplikaciju](https://darius-arch-design.github.io/revolut-helper/)
 
-**Aplikacija:** https://darius-arch-design.github.io/revolut-helper/
+Očitaj HUB3 barkod s hrvatskog računa i pripremi QR kod za plaćanje u Revolutu.
 
-## Što aplikacija radi
+1. Odaberi sliku ili PDF računa ili očitaj barkod kamerom.
+2. Provjeri primatelja, IBAN, iznos i poziv na broj.
+3. Očitaj generirani QR u Revolutu i prije potvrde provjeri podatke i prikazanu naknadu. QR možeš i spremiti ili podijeliti kao sliku.
 
-- skenira HUB3 barkod iz slike, PDF-a ili kamerom
-- izdvaja primatelja, IBAN, iznos, model i poziv na broj, šifru namjene i opis
-- vodi kroz dva odvojena Revolut koraka: spremanje primatelja pa unos iznosa i reference
-- otvara Revolut aplikaciju
-- za PBZ račune generira kompatibilniji EPC 001 QR s BIC-om PBZGHR2X i transliteriranim tekstom
-- za ostale račune generira standardni EPC 002 QR ako BIC nije poznat
-- radi lokalno u pregledniku; podaci se ne šalju na poslužitelj
-- može se instalirati kao PWA i koristiti izvan mreže nakon prvog učitavanja
+QR postupak potvrđen je stvarnom uplatom u Revolutu na iPhoneu, s prenesenim modelom i pozivom na broj. Ako ti zatreba ručni unos, u aplikaciji otvori **Ručni unos u Revolutu** i kopiraj podatke zasebno. Model i poziv na broj idu u polje **Referenca** ispod iznosa, ne u IBAN.
 
-## Plaćanje preko Revoluta
+Očitanje računa i izrada QR koda odvijaju se na uređaju. Revolut Helper ne šalje naloge niti izvršava uplate.
 
-Revolut odvaja dodavanje primatelja od unosa podataka plaćanja:
+## Tehnički
 
-1. Skeniraj HUB3 barkod i provjeri očitane podatke.
-2. U Revolutu otvori Plaćanja → Bankovni prijenos → Dodajte primatelja.
-3. U polje IBAN zalijepi **samo IBAN**. U polje Naziv tvrtke zalijepi naziv primatelja i spremi primatelja.
-4. Odaberi spremljenog primatelja i započni prijenos.
-5. Kopiraj iznos bez oznake valute u polje za iznos.
-6. Tek na ekranu prijenosa u polje Referenca zalijepi HR model i poziv na broj.
-7. Prije potvrde usporedi sve podatke s izvornim računom.
-
-Ako se HR model i poziv zalijepe dok je aktivno polje IBAN, Revolut će njima zamijeniti IBAN i prikazati grešku neispravnog formata. Model i poziv nikada ne idu u IBAN polje.
-
-Nakon što je primatelj spremljen u Revolutu, kod sljedećih računa obično treba kopirati samo iznos i referencu.
-
-## Važno ograničenje
-
-EPC QR izrađen je prema standardu EPC069-12, ali Revolut ne podržava njegovo skeniranje jednako u svim državama i verzijama aplikacije. Za hrvatske Revolut račune pouzdan je postupak kopiranje podataka u običan bankovni prijenos. QR je zadržan za druge bankovne aplikacije koje podržavaju EPC/GiroCode.
-
-## Tehnički detalji
-
-- dekodiranje PDF417/QR: ZXing
-- obrada PDF-a: PDF.js
-- generiranje EPC QR-a: qrcode.js
-- arhitektura: HTML, CSS i JavaScript bez poslužiteljskog dijela
-- PWA: manifest i service worker
-- EPC: UTF-8, verzija 001 s BIC-om za poznate banke ili 002 bez BIC-a, razina ispravljanja pogrešaka M, najviše 331 bajt
+Statička web-aplikacija za GitHub Pages, s PWA manifestom i service workerom. Za očitanje koristi ZXing i PDF.js, a za izradu QR koda qrcode.js. Izlaz je EPC QR u UTF-8: verzija 001 s BIC-om kada je poznat, odnosno 002 kada nije.

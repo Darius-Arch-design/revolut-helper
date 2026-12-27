@@ -3,10 +3,10 @@
   "short_name": "Revolut Helper",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0f766e",
+  "background_color": "#f1f7f5",
+  "theme_color": "#f1f7f5",
   "lang": "hr",
-  "description": "Skeniraj HUB3 barkodove s hrvatskih računa i brzo kopiraj IBAN, primatelja, iznos i referencu u Revolut. EPC QR dostupan je za podržane bankovne aplikacije.",
+  "description": "Očitaj hrvatski račun i pripremi QR kod za plaćanje u Revolutu.",
   "icons": [
     {
       "src": "icon-192.png",
