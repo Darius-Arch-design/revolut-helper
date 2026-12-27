@@ -32,16 +32,20 @@
     .card { padding: clamp(1rem, 4vw, 1.6rem); background: white; border: 1px solid var(--border); border-radius: 1.25rem; }
     .card + .card { margin-top: .75rem; }
     .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .55rem; margin-top: .75rem; }
+    .tagline { color: var(--accent-dark); font-size: clamp(1.05rem, 4vw, 1.25rem); font-weight: 750; }
+    .promo { margin-top: .65rem; }
     button {
       font: inherit; font-weight: 650; color: var(--accent-dark); background: var(--soft);
       border: 1px solid var(--border); border-radius: .75rem; padding: .6rem .7rem;
       min-height: 3rem; cursor: pointer; touch-action: manipulation;
     }
     button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+    #openRevolutBtn { width: 100%; margin-top: .55rem; background: white; border-color: var(--accent); }
     button:disabled { opacity: .55; cursor: default; }
     @media (hover: hover) {
       button:not(:disabled):hover { border-color: var(--accent); }
       button.primary:not(:disabled):hover { background: var(--accent-dark); }
+      #openRevolutBtn:hover { background: var(--soft); }
     }
     :focus-visible { outline: 3px solid #08786c; outline-offset: 3px; }
     .skip-link { position: absolute; top: .5rem; left: .5rem; transform: translateY(-200%); background: white; padding: .5rem; }
@@ -75,7 +79,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
   <script defer src="https://unpkg.com/@zxing/library@latest"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script defer src="app.js?v=1.6"></script>
+  <script defer src="app.js?v=1.7"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Preskoči na sadržaj</a>
@@ -87,6 +91,10 @@
 
     <section class="card" id="scanPanel" aria-labelledby="scanTitle">
       <h2 id="scanTitle" tabindex="-1">Očitaj račun</h2>
+      <div class="promo">
+        <p class="tagline">Zbogom bankovnim naknadama.</p>
+        <p class="note">Račun plati. Naknadu preskoči.</p>
+      </div>
       <div class="actions">
         <button id="selectFileBtn" class="primary" type="button">Odaberi sliku ili PDF</button>
         <input id="fileInput" type="file" accept="image/*,.pdf,application/pdf" hidden>
@@ -117,6 +125,7 @@
         <button id="shareQrBtn" class="primary" type="button" disabled>Spremi ili podijeli QR</button>
         <button id="saveQrBtn" type="button" disabled>Preuzmi QR</button>
       </div>
+      <button id="openRevolutBtn" type="button">Otvori Revolut</button>
       <details id="manualDetails">
         <summary>Ručni unos u Revolutu</summary>
         <p class="note">Dodaj ili odaberi primatelja po IBAN-u. Nakon unosa iznosa, model i poziv na broj zalijepi u polje „Referenca”.</p>
@@ -126,7 +135,6 @@
           <button id="copyAmountBtn" type="button" disabled>Kopiraj iznos</button>
           <button id="copyRefBtn" type="button" disabled>Kopiraj referencu</button>
           <button id="copyDescBtn" type="button" disabled hidden>Kopiraj opis</button>
-          <button id="openRevolutBtn" type="button">Otvori Revolut</button>
         </div>
       </details>
       <div class="actions">

@@ -2,11 +2,11 @@
 // Service Worker za Revolut Helper PWA
 
 const CACHE_PREFIX = "revolut-helper-cache-";
-const CACHE_NAME = CACHE_PREFIX + "v1.6";
+const CACHE_NAME = CACHE_PREFIX + "v1.7";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./app.js?v=1.6",
+  "./app.js?v=1.7",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
