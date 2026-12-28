@@ -2,7 +2,7 @@
 
 [Hrvatski](README.hr.md) · [Open the web app](https://darius-arch-design.github.io/revolut-helper/)
 
-Revolut Helper turns the HUB3 barcode on a Croatian bill or payment slip into a payment QR code you can scan in Revolut. It carries over the Croatian payment model and reference number, so you don't have to retype them.
+Revolut Helper turns a Croatian HUB3 (PDF417) barcode into a payment QR code you can scan in Revolut. It works with bills, payment slips, quotes and pro forma invoices that include this barcode. It carries over the Croatian payment model and reference number, so you don't have to retype them.
 
 ## Screenshots
 
@@ -14,11 +14,11 @@ These screenshots show a fictional bill. Do not use the demo QR for a transfer.
 
 ## How to use it
 
-1. Upload a photo or PDF of the bill, or scan its barcode with your camera.
-2. Check the recipient, IBAN, amount and payment reference against the original bill.
+1. Upload a photo or PDF of the document, or scan its barcode with your camera.
+2. Check the recipient, IBAN, amount and payment reference against the original document.
 3. Scan the generated QR in Revolut. You can also save or share it as an image. Check the transfer details and any displayed fee before confirming.
 
-The QR workflow was tested with a real transfer on Revolut for iPhone, including the payment reference. The app interface is in Croatian, and the input barcode format is Croatian HUB3 (PDF417).
+The QR workflow was tested with a real transfer on Revolut for iPhone, including the payment reference. A real quote was also tested both by uploading its PDF and by scanning its barcode with the camera. Both methods filled in the transfer details in Revolut; no second payment was sent. The app interface is in Croatian.
 
 If you prefer to enter the details yourself, expand **Ručni unos u Revolutu** (Manual entry in Revolut) and copy each field separately. In Revolut, paste the payment model and reference number into **Reference**, below the amount, not into the IBAN field.
 

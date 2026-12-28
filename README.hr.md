@@ -2,7 +2,7 @@
 
 [English](README.md) · [Otvori aplikaciju](https://darius-arch-design.github.io/revolut-helper/)
 
-Očitaj HUB3 barkod s hrvatskog računa i pripremi QR kod za plaćanje u Revolutu.
+Pretvori hrvatski HUB3 barkod (PDF417) u QR kod za plaćanje u Revolutu. Aplikacija radi s računima, uplatnicama, ponudama i predračunima koji imaju taj barkod te prenosi model i poziv na broj bez ručnog prepisivanja.
 
 ## Snimke zaslona
 
@@ -14,11 +14,13 @@ Na snimkama je izmišljeni račun. Testni QR nije za uplatu.
 
 ## Kako koristiti
 
-1. Odaberi sliku ili PDF računa ili očitaj barkod kamerom.
-2. Provjeri primatelja, IBAN, iznos i poziv na broj.
+1. Odaberi sliku ili PDF dokumenta ili očitaj barkod kamerom.
+2. Usporedi primatelja, IBAN, iznos, model i poziv na broj s izvornim dokumentom.
 3. Očitaj generirani QR u Revolutu i prije potvrde provjeri podatke i prikazanu naknadu. QR možeš i spremiti ili podijeliti kao sliku.
 
-QR postupak potvrđen je stvarnom uplatom u Revolutu na iPhoneu, s prenesenim modelom i pozivom na broj. Ako ti zatreba ručni unos, u aplikaciji otvori **Ručni unos u Revolutu** i kopiraj podatke zasebno. Model i poziv na broj idu u polje **Referenca** ispod iznosa, ne u IBAN.
+QR postupak potvrđen je stvarnom uplatom u Revolutu na iPhoneu, s prenesenim modelom i pozivom na broj. Na stvarnoj ponudi isprobano je i učitavanje PDF-a i očitanje kamerom: u oba su slučaja podaci prikazani u Revolutu, bez ponovne uplate.
+
+Ako ti zatreba ručni unos, u aplikaciji otvori **Ručni unos u Revolutu** i kopiraj podatke zasebno. Model i poziv na broj idu u polje **Referenca** ispod iznosa, ne u IBAN.
 
 Očitanje računa i izrada QR koda odvijaju se na uređaju. Revolut Helper nije povezan s Revolutom i ne šalje naloge niti izvršava uplate.
 
