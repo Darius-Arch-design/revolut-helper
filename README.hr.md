@@ -4,6 +4,16 @@
 
 Očitaj HUB3 barkod s hrvatskog računa i pripremi QR kod za plaćanje u Revolutu.
 
+## Snimke zaslona
+
+| 1. Očitaj račun | 2. Provjeri podatke | 3. Upotrijebi QR kod |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-scan-bill.webp" alt="Početni zaslon s opcijama za učitavanje slike ili PDF-a i očitanje kamerom" width="220"> | <img src="docs/screenshots/02-review-details.webp" alt="Pregled primatelja, IBAN-a, iznosa i reference s testnog računa" width="220"> | <img src="docs/screenshots/03-qr-options.webp" alt="Generirani QR s opcijama za spremanje, dijeljenje, preuzimanje i otvaranje Revoluta" width="220"> |
+
+Na snimkama je izmišljeni račun. Testni QR nije za uplatu.
+
+## Kako koristiti
+
 1. Odaberi sliku ili PDF računa ili očitaj barkod kamerom.
 2. Provjeri primatelja, IBAN, iznos i poziv na broj.
 3. Očitaj generirani QR u Revolutu i prije potvrde provjeri podatke i prikazanu naknadu. QR možeš i spremiti ili podijeliti kao sliku.
